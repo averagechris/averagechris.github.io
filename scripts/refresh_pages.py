@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-import argparse, concurrent.futures, copy, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib, urllib.parse
+import argparse, concurrent.futures, json, os, pathlib, re, subprocess, sys, tempfile, time, tomllib, urllib.parse
 
 import site_measure
 from averagechris_site.release_inventory import projected_releases, semver_key
@@ -87,7 +87,7 @@ def inventory(row: dict) -> tuple[list[dict], str, dict[str, str], dict[str, dic
     releases = projected_releases(row, source, {"tags": gh[3], "published": gh[0]})
     return releases, gh[2], gh[4], gh[5], source
 
-def publisher_revision(root: pathlib.Path, *, provider: str = "sourcehut") -> str:
+def publisher_revision(root: pathlib.Path) -> str:
     try:
         local = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=root, text=True, stderr=subprocess.DEVNULL
@@ -101,10 +101,7 @@ def publisher_revision(root: pathlib.Path, *, provider: str = "sourcehut") -> st
             cwd=root,
             text=True,
         ).strip()
-    if provider == "github":
-        remote = github_main("averagechris/averagechris.github.io")
-    else:
-        remote = ls_refs("averagechris.srht.site")[2]
+    remote = github_main("averagechris/averagechris.github.io")
     if not remote or local != remote:
         raise SystemExit(f"publisher checkout {local} is not current main {remote or '<missing>'}")
     return local
@@ -167,8 +164,7 @@ def checksum(url: str, name: str) -> str | None:
                 return fields[0].lower()
     raise SystemExit(f"unstable checksum fetch for {url}: {', '.join(observed)}")
 
-def fingerprint(root: pathlib.Path, *, publisher_sha_override: str | None = None,
-                publisher_provider: str = "sourcehut") -> tuple[dict[str, dict], dict[str, dict]]:
+def fingerprint(root: pathlib.Path) -> tuple[dict[str, dict], dict[str, dict]]:
     """Latest tag + main sha + which platform artifacts exist on the latest tag.
     Artifacts are part of the fingerprint so a late-arriving Linux build still
     triggers a republish of an already-published tag."""
@@ -184,7 +180,7 @@ def fingerprint(root: pathlib.Path, *, publisher_sha_override: str | None = None
     ]
     games = [{**g, "kind": "web_game", "key": f"games/{g['slug']}"} for g in tomllib.loads((root / "site-data" / "games.toml").read_text()).get("games", [])]
     entries = repos + games
-    publisher_sha = publisher_sha_override or publisher_revision(root, provider=publisher_provider)
+    publisher_sha = publisher_revision(root)
     out: dict[str, dict] = {"_publisher": {"main_sha": publisher_sha}}
     refs: dict[str, dict] = {}
     def one(r: dict) -> tuple[str, dict, str, dict]:
@@ -261,19 +257,6 @@ def live_fingerprint(domain: str) -> dict[str, dict]:
         artifacts = sorted(({"name": a.get("name", ""), "sha256": a.get("sha256", "")} for a in v.get("artifacts", []) if a.get("version") == v.get("tag")), key=lambda a: a["name"])
         fp[f"games/{k}"] = {"tag": v.get("tag", ""), "tag_sha": v.get("tag_sha", ""), "main_sha": v.get("main_sha", ""), "artifacts": artifacts}
     return fp
-
-def benchmark_live_fingerprint(current: dict[str, dict], scenario: str) -> dict[str, dict]:
-    """Create controlled comparison input; callers must enforce no-publish."""
-    controlled = copy.deepcopy(current)
-    if scenario == "unchanged":
-        return controlled
-    if scenario == "palabra-main-sha-mismatch":
-        key = "games/palabra"
-        if key not in controlled:
-            raise SystemExit("benchmark scenario requires canonical games/palabra")
-        controlled[key]["main_sha"] = "0" * 40 if controlled[key].get("main_sha") != "0" * 40 else "f" * 40
-        return controlled
-    raise SystemExit(f"unknown benchmark live-state scenario: {scenario}")
 
 def classify_comparison(current: dict[str, dict], live: dict[str, dict]) -> str:
     if current == live:
@@ -377,35 +360,19 @@ def expected_platforms(entry: dict) -> list[str]:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--domain", default="averagechris.srht.site")
-    ap.add_argument("--no-publish", action="store_true")
+    ap.add_argument("--domain", default="averagechris.github.io")
     ap.add_argument("--force", action="store_true", help="build even when release inputs match live state")
-    ap.add_argument(
-        "--benchmark-live-state",
-        choices=("unchanged", "palabra-main-sha-mismatch"),
-        help="controlled comparison input for non-publishing benchmarks only",
-    )
     args = ap.parse_args(argv)
-    if args.benchmark_live_state and not args.no_publish:
-        ap.error("--benchmark-live-state requires --no-publish")
-    benchmark_publisher_sha = os.environ.get("BENCH_EXPECTED_REVISION", "")
-    if args.benchmark_live_state and not re.fullmatch(r"[0-9a-f]{40}", benchmark_publisher_sha):
-        ap.error("controlled benchmarks require a full BENCH_EXPECTED_REVISION")
     root = pathlib.Path(__file__).resolve().parent.parent
-    publisher_provider = "github" if args.domain == "averagechris.github.io" else "sourcehut"
     def output(changed: bool) -> None:
         if path := os.environ.get("GITHUB_OUTPUT"):
             with open(path, "a") as handle:
                 handle.write(f"changed={'true' if changed else 'false'}\n")
     wait_for_trigger(root)
     with site_measure.stage("before_fingerprint"):
-        current, refs = fingerprint(
-            root,
-            publisher_sha_override=benchmark_publisher_sha or None,
-            publisher_provider=publisher_provider,
-        )
+        current, refs = fingerprint(root)
     with site_measure.stage("live_state_comparison"):
-        live = benchmark_live_fingerprint(current, args.benchmark_live_state) if args.benchmark_live_state else live_fingerprint(args.domain)
+        live = live_fingerprint(args.domain)
         reject_dropped_live_projects(current, live)
         comparison = classify_comparison(current, live)
     print(f"fingerprint comparison: {comparison}")
@@ -423,21 +390,9 @@ def main(argv: list[str] | None = None) -> None:
         with site_measure.stage("build"):
             run([sys.executable, "scripts/build_pages.py", "--domain", args.domain], cwd=root, env=env)
         with site_measure.stage("after_fingerprint"):
-            after, after_refs = fingerprint(
-                root,
-                publisher_sha_override=benchmark_publisher_sha or None,
-                publisher_provider=publisher_provider,
-            )
+            after, after_refs = fingerprint(root)
         if before == after:
-            if args.no_publish:
-                print("would publish dist/pages.tar.gz")
-                output(True)
-                return
-            # Prefer the app-provided binary to skip a second in-job flake eval/build.
-            if shutil.which("publish-pages"):
-                run(["publish-pages", "--domain", args.domain], cwd=root)
-            else:
-                run(["nix", "run", ".#publish-pages", "--", "--domain", args.domain], cwd=root)
+            print("GitHub Pages candidate ready: dist/site")
             output(True)
             return
         print(f"fingerprint moved during build (attempt {attempt}); rebuilding")

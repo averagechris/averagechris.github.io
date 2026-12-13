@@ -7,9 +7,10 @@ each fleet repo's latest semver tag and main SHA, downloads immutable release
 artifacts, fetches `CHANGELOG.md` at the tag, fetches optional docs pages from
 pinned main, and records the exact inputs in `/state.json`.
 
-Project release jobs submit an ephemeral refresh manifest equivalent to
-`.builds/refresh-pages.yml`, with `TRIGGER_*` env. An hourly thorny timer is the
-backstop. `refresh-pages` compares the latest tags and main SHAs to the live
+GitHub Actions runs on pushes to `main`, hourly, and by manual dispatch.
+Dispatch can pass a release project, tag, and commit through `TRIGGER_*`.
+Only the deploy job publishes a changed, stable `dist/site` candidate.
+`refresh-pages` compares the latest tags and main SHAs to the live
 `/state.json`; unchanged fingerprints exit cheaply. When inputs changed, it
 rebuilds deterministically from the configured providers, fingerprints again
 before publishing, and retries a bounded number of times so concurrent releases
@@ -136,7 +137,7 @@ pages, downloads, SHA files, HTML structural drift, or non-HTML byte mismatches
 are blockers unless the URL/content change is intentional and documented.
 
 Zola is the sole renderer. The build runs the normal acquisition phase first, so
-docs, downloads, manifests, `state.json`, and `siteconfig.json` remain owned by
+docs, downloads, manifests, and `state.json` remain owned by
 acquisition/assembly. The Zola renderer then materializes a temporary Zola tree from canonical
 `site-data/` plus `generated/fleet.json`, copies `renderers/zola/templates`,
 runs `zola build`, and merges only the generated HTML into `dist/site` without
@@ -147,37 +148,7 @@ input; the durable source of truth stays in `site-data/` and
 ## Shared fleet tooling
 
 Shared release tooling lives in `averagechris/fleet`. This flake pins that repo
-and temporarily forwards its `lib` output. The core
-contains the standardized release pieces: semver validation, CHANGELOG stamping,
-release manifest artifact-name rewrites, annotated release tags, reproducible
-tarballs, sr.ht artifact upload orchestration, and site refresh trigger
-manifests. A language preset supplies version stamping, optional verification,
-CI gate apps, and build outputs for `mkReleaseTarball`. `lib.mkFleetApps` remains
-the Rust preset alias for existing fleet repos.
-The generic release app has a non-mutating `--check` preflight and requires a
-Git-backed jj checkout. Prepared-tree validation and local artifact/checksum
-verification happen before an atomic, leased publication of `main` and the
-annotated tag. Artifact uploads are filename-idempotent. Rust presets preserve
-fmt/clippy/test and accept extra app names through `releaseValidationApps`.
-After publication the helper imports direct Git refs into jj, moves `main`, and
-creates an empty child before fallible network work. Exact-match reruns resume
-post-publication work automatically. Refresh and Linux jobs use stable tags;
-active/successful jobs are reused while terminal-failed jobs may be retried.
-`lib.fleet.presets.webGame` is independent of the Rust preset, whose behavior
-and compatibility alias remain unchanged. The web preset defaults to
-`package.json`, reads/stamps its JSON `version`, accepts optional `ciFmt`,
-`ciTest`, and `ciCheck` derivations, adds `ci-web`, and packages a finished
-static derivation into a platform-neutral deterministic tar/gzip
-(sorted paths, normalized ownership/mode/time, gzip timestamp disabled) with a
-matching SHA-256 file. Its standard `release` helper uploads the pair and
-submits the central refresh, but does not permit a redundant Linux release job.
-
-The reusable tag-trigger contract is `core.mkRefreshTriggerManifest`. It is a
-shell fragment used after artifact and checksum upload, with `tag` and `commit`
-in scope. It writes an ephemeral SourceHut manifest carrying `TRIGGER_SOURCE`,
-`TRIGGER_PROJECT`, `TRIGGER_TAG`, and `TRIGGER_SHA`, checks out only this central
-publisher, runs `nix run .#refresh-pages`, and submits with `--secrets`. Custom
-tag-triggered release CI must first build `.#release-artifact`, upload both its
-tarball and checksum to the checked-out semver tag, then preserve that refresh
-environment and ordering rather than publishing Pages directly. The complete
-manifest contract and required OAuth grants are documented in the README.
+and temporarily forwards its `lib` output. See the Fleet repository for
+release policy and tooling. This site only reads release assets. In particular,
+`sourcehut_through` marks the last historical tag acquired from SourceHut for
+each migrated project. Palabra still uses SourceHut for its web release.

@@ -6,7 +6,7 @@ Usage:
 
 <path> is the subdirectory under https://averagechris.github.io/ where the
 project publishes its downloads page. Defaults: name = path, repo =
-https://git.sr.ht/~averagechris/<path>.
+https://github.com/averagechris/<path>.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def main() -> None:
     parser.add_argument("path", help="subdirectory under the site root, e.g. linear-cli")
     parser.add_argument("--description", required=True)
     parser.add_argument("--name", default=None, help="display name (default: same as path)")
-    parser.add_argument("--repo", default=None, help="source repo URL (default: git.sr.ht/~averagechris/<path>)")
+    parser.add_argument("--repo", default=None, help="source repo URL (default: github.com/averagechris/<path>)")
     parser.add_argument("--unlisted", action="store_true", help="mirror the subdirectory but do not show a card")
     parser.add_argument("--no-downloads", action="store_true", help="project has no downloads page; link source only")
     parser.add_argument("--tier", choices=["featured", "more"], default="featured", help="featured card or compact 'more projects' list")
@@ -67,7 +67,7 @@ def main() -> None:
         f"path = {toml_string(path)}",
         f"name = {toml_string(args.name or path)}",
         f"description = {toml_string(args.description)}",
-        f"repo = {toml_string(args.repo or f'https://git.sr.ht/~averagechris/{path}')}",
+        f"repo = {toml_string(args.repo or f'https://github.com/averagechris/{path}')}",
     ]
     if args.unlisted:
         lines.append("listed = false")

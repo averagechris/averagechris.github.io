@@ -3,8 +3,8 @@
 
 Single-publisher model: acquires every fleet project's downloads subdirectory
 from durable sources (annotated git tags, tag artifacts, and docs pages fetched
-from each repo), materializes canonical site data for Zola, invokes Zola, writes
-SourceHut siteconfig.json, records input pins in state.json, and packs dist/site
+from each repo), materializes canonical site data for Zola, invokes Zola,
+records input pins in state.json, and packs dist/site
 into dist/pages.tar.gz. Root publishes replace the entire site;
 site-data/projects.toml and site-data/games.toml are the registries of routes.
 """
@@ -62,7 +62,6 @@ def assemble_site(repo: pathlib.Path, out_dir: pathlib.Path, site_dir: pathlib.P
             if asset.is_file():
                 shutil.copy2(asset, site_dir / asset.name)
     out_dir.mkdir(exist_ok=True)
-    (out_dir / "siteconfig.json").write_text(json.dumps({"notFound": "404.html"}) + "\n")
     tarball = out_dir / "pages.tar.gz"
     with tarfile.open(tarball, "w:gz") as archive:
         for path in sorted(site_dir.rglob("*")):
@@ -92,7 +91,7 @@ def main() -> None:
         shutil.rmtree(site_dir)
     site_dir.mkdir(parents=True)
 
-    print("building fleet project pages from sr.ht tags and repo files")
+    print("building fleet project pages from release tags and repo files")
     with site_measure.stage("acquisition"):
         fleet_json = acquire_fleet_data(repo, config, site_dir, base_url)
     fleet_json["release_dates"] = update_release_dates(repo, fleet_json["meta"])
