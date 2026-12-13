@@ -1,13 +1,36 @@
-{% import "macros.html" as ui %}{% set current = page | default(value=section) %}{% set data = load_data(path="data/site.json") %}<!doctype html>
+{% set current = page | default(value=section) %}{% set data = load_data(path="data/site.json") %}<!doctype html>
 <html lang="en">
 <head>
-  {{ ui::head(title=current.title, desc=current.description, url=current.extra.canonical, portrait=data.site.portrait | default(value=""), home=current.extra.home | default(value=false)) }}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{ current.description }}">
+  <link rel="canonical" href="{{ current.extra.canonical }}">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="{{ current.title }}">
+  <meta property="og:description" content="{{ current.description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ current.extra.canonical }}">{% if current.extra.home | default(value=false) and data.site.portrait %}
+  <meta property="og:image" content="{{ current.extra.canonical ~ data.site.portrait }}">{% endif %}
+  <title>{{ current.title }}</title>
+  <script>
+{% include "head_script.html" %}  </script>
+  <style>
+{% include "style.html" %}  </style>
 </head>
 <body>{% if not current.extra.home | default(value=false) %}
-  {{ ui::masthead() }}
+  <header>
+    <div class="masthead">
+      <h1><a href="/">~averagechris</a></h1>
+      <button class="theme-toggle" id="theme-toggle" aria-label="toggle color theme">dawn &frasl; moon</button>
+    </div>
+  </header>
+  <hr class="divider">
 {% endif %}
 {% block content %}{% endblock content %}
-  {{ ui::footer() }}
-  {{ ui::body_script(x=current.extra) }}
+  <footer>
+    <p>Source for this page: <a href="https://github.com/averagechris/averagechris.github.io">averagechris.github.io</a>.</p>
+  </footer>
+  <script>
+{% include "body_script.html" %}  </script>
 </body>
 </html>
