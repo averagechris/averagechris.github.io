@@ -4,19 +4,19 @@ My PGP key:
 Fingerprint: E026 151F 7880 7B8E 6012 590F 6237 45A8 3D6C 9C02
 Type:        ed25519
 UID:         Chris Cummings <chris@thesogu.com>
-Download:    https://meta.sr.ht/~averagechris.pgp
+Download:    https://github.com/averagechris.gpg
 ```
 
 Import it with:
 
 ```sh
-curl -s https://meta.sr.ht/~averagechris.pgp | gpg --import
+curl -s https://github.com/averagechris.gpg | gpg --import
 ```
 
-My SSH public keys are published by SourceHut here:
+My SSH public keys are published by GitHub here:
 
 ```text
-https://meta.sr.ht/~averagechris.keys
+https://github.com/averagechris.keys
 ```
 
 Project release downloads live under each project subdirectory, usually like this:

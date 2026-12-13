@@ -1,23 +1,23 @@
 # Site rendering plan
 
-This site should stay static on SourceHut Pages while becoming easier to make
+This site should stay static on GitHub Pages while becoming easier to make
 weird, polished, and interactive. The durable source of truth is site data and
 content; renderers are adapters that can be replaced.
 
 ## Hard requirements
 
 - The published artifact is static files only: HTML, CSS, JS, WASM, JSON,
-  images, downloads, `state.json`, and `siteconfig.json`.
-- There is no runtime server logic on SourceHut Pages: no Axum server, no
+  images, downloads, and `state.json`.
+- There is no runtime server logic on GitHub Pages: no Axum server, no
   Leptos server functions, no dynamic API endpoints, and no database-backed
   requests.
 - The site must remain fast without JavaScript. JavaScript and WASM enhance
   pages; they do not provide the only usable rendering of core content.
-- SourceHut Pages' CSP is restrictive. Treat third-party runtime resources as
+- Treat third-party runtime resources as
   unavailable: no CDN scripts, remote stylesheets, hosted fonts, or cross-origin
   fetch dependencies. Same-origin static assets may be used only after QA proves
   they load under the live Pages headers.
-- The fleet publisher remains responsible for SourceHut-specific inputs:
+- The fleet publisher remains responsible for release inputs:
   latest semver tags, tag artifacts, docs copied from pinned fleet SHAs,
   release fingerprints, and race-safe refresh/publish behavior.
 - Canonical content and metadata must outlive any renderer. Replacing Zola with
@@ -46,12 +46,9 @@ content; renderers are adapters that can be replaced.
   and keep persistent chrome in place. It must fall back to normal navigation
   and must not block first paint.
 - QA is local-first: validate refactor builds with a local dev server that
-  emulates SourceHut Pages as closely as possible (headers, MIME types, 404
-  behavior). SourceHut only allows publishing to `averagechris.srht.site` for
-  this account — a separate `*-qa.srht.site` staging subdomain is not possible,
-  so there is no staging publish step.
+  checks MIME types and 404 behavior. There is no staging publish step.
 
-## Verified live constraints (2026-07-05)
+## Historical SourceHut observations (2026-07-05, not GitHub Pages constraints)
 
 A minimal Leptos CSR island (`spike/wasm-pages-test/`) was published under the
 production domain at `/labs/wasm-test/` and verified with browser automation:
@@ -138,7 +135,7 @@ Tasks:
 - Add a materialization step that reads `site-data/` plus generated fleet JSON
   and writes a temporary Zola site tree.
 - Port the root homepage, content pages, notes index/detail pages, project cards,
-  project downloads pages, tools page, 404 page, and `siteconfig.json` output.
+  project downloads pages, tools page, and 404 page.
 - Move shared chrome into Zola templates/macros: document shell, masthead,
   footer, project card, download table, note list, and shared metadata tags.
 - Preserve current URLs unless a redirect/compatibility decision is documented.
@@ -147,7 +144,7 @@ Tasks:
 Requirements:
 
 - The generated `dist/site` can be served by `nix run .#serve` and uploaded by
-  existing SourceHut Pages publishing commands.
+  the GitHub Pages workflow.
 - `state.json` keeps recording the exact durable fleet inputs used for the
   build.
 - The Zola renderer is replaceable; canonical data remains outside
@@ -172,7 +169,7 @@ Tasks:
 - Ensure islands consume static JSON files generated at build time, not runtime
   server endpoints.
 - Keep an inline-data fallback available for island inputs that are small enough
-  to embed, in case a live SourceHut Pages CSP/MIME quirk blocks a same-origin
+  to embed, in case a live Pages CSP/MIME quirk blocks a same-origin
   `fetch()` or WASM asset pattern.
 
 Requirements:
@@ -213,41 +210,9 @@ Requirements:
 
 ## Pages-alike local QA milestone
 
-**Status: DONE (2026-07-05).** `nix run .#serve` emulates live Pages
-headers/MIME/404; `.builds/qa-pages.yml` removed.
-
-SourceHut refuses non-`averagechris.srht.site` domains for this account, so
-staging-domain publishing is struck from the plan. Refactor QA happens locally
-against a server that emulates SourceHut Pages.
-
-Tasks:
-
-- Publish production only from `refs/heads/main` via `.builds/pages.yml`, and
-  keep production refresh publishing branch-gated to `refs/heads/main` for the
-  git.sr.ht integration via `.builds/refresh-pages.yml`; manual/scheduler
-  submissions can still use the refresh manifest.
-- Upgrade `nix run .#serve` into a pages-alike server (stdlib Python; no new
-  runtime dependencies) that serves `dist/site` with:
-  - the captured live `Content-Security-Policy` header (see "Verified live
-    constraints") sent verbatim on every response;
-  - SourceHut-matching MIME types, including `application/wasm` and
-    `application/json`;
-  - `404` responses that render the `siteconfig.json` `notFound` page with a
-    real 404 status;
-  - no directory listings.
-- Keep the emulated header set in one obvious place with a comment recording
-  the capture date and the one-line `curl` re-capture command, so drift from
-  live Pages is cheap to re-check.
-
-Requirements:
-
-- Refactor branches cannot publish any domain via the git.sr.ht build
-  integration; only `refs/heads/main` publishes.
-- Everything the Validation milestone needs (no-JS pages, islands, JSON
-  fetches, progressive navigation) must be exercisable against the local
-  pages-alike server before any production cutover.
-- If live Pages headers change, the emulated header constant is updated in the
-  same change that adapts the site to them.
+`nix run .#serve` serves `dist/site` with static MIME types (including WASM
+and JSON), no directory listings, and `404.html` for missing paths. Check live
+headers separately. Only GitHub Actions deploys production candidates.
 
 ## Validation milestone
 
@@ -275,13 +240,8 @@ Tasks:
   live on 2026-07-05.)
 - Verify release/download URLs and SHA files for every fleet project.
 - Verify `state.json` fingerprints and refresh skip behavior.
-- Re-capture the live production `Content-Security-Policy` header before
-  cutover and confirm every chosen asset-loading pattern is permitted by it,
-  including Zola CSS/JS, Leptos JS/WASM, static JSON fetches, and the
-  progressive navigation fetch; confirm the pages-alike server still matches
-  the live header.
-- Keep `nix run .#build-pages`, `nix run .#serve`, and `nix run .#publish-pages`
-  stable for callers throughout the refactor.
+- Verify asset-loading patterns against the live GitHub Pages headers.
+- Keep `nix run .#build-pages` and `nix run .#serve` stable for callers.
 
 Requirements:
 

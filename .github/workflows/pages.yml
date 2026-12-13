@@ -31,7 +31,7 @@ jobs:
           TRIGGER_PROJECT: ${{ inputs.project }}
           TRIGGER_TAG: ${{ inputs.tag }}
           TRIGGER_SHA: ${{ inputs.sha }}
-        run: nix run .#refresh-pages -- --no-publish --domain averagechris.github.io ${{ github.event_name == 'push' && '--force' || '' }}
+        run: nix run .#refresh-pages -- --domain averagechris.github.io ${{ github.event_name == 'push' && '--force' || '' }}
       - if: steps.refresh.outputs.changed == 'true'
         run: touch dist/site/.nojekyll
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

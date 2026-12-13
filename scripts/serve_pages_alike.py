@@ -1,21 +1,15 @@
 #!/usr/bin/env python3
-"""Serve dist/site with SourceHut Pages-like headers and behavior."""
+"""Serve dist/site with GitHub Pages-like headers and behavior."""
 
 from __future__ import annotations
 
 import argparse
 import functools
 import http.server
-import json
 import mimetypes
 import os
 from pathlib import Path
 from typing import BinaryIO
-
-
-# Captured from SourceHut Pages on 2026-07-05. Re-capture with:
-# curl -sI https://averagechris.srht.site/ | grep -i content-security-policy
-SOURCEHUT_PAGES_CSP = "default-src 'self' data: blob:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; worker-src 'self' 'unsafe-eval' 'unsafe-inline' data: blob:; frame-src https:; img-src data: https:; media-src https:; object-src 'none'; sandbox allow-downloads allow-forms allow-modals allow-pointer-lock allow-popups allow-presentation allow-same-origin allow-scripts;"
 
 
 PAGES_MIME_TYPES = {
@@ -33,17 +27,16 @@ PAGES_MIME_TYPES = {
 
 
 class PagesAlikeHandler(http.server.SimpleHTTPRequestHandler):
-    """SimpleHTTPRequestHandler with SourceHut Pages-like local QA behavior."""
+    """SimpleHTTPRequestHandler with GitHub Pages-like local QA behavior."""
 
     server_version = "PagesAlikeHTTP/0.1"
 
     def __init__(self, *args, directory: str, **kwargs):
         self.site_root = Path(directory).resolve()
-        self.not_found_path = self._load_not_found_path(self.site_root)
+        self.not_found_path = self.site_root / "404.html"
         super().__init__(*args, directory=directory, **kwargs)
 
     def end_headers(self) -> None:
-        self.send_header("Content-Security-Policy", SOURCEHUT_PAGES_CSP)
         self.send_header("access-control-allow-origin", "*")
         super().end_headers()
 
@@ -76,34 +69,13 @@ class PagesAlikeHandler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
     def _not_found_body(self) -> bytes:
-        if self.not_found_path is not None and self.not_found_path.is_file():
+        if self.not_found_path.is_file():
             return self.not_found_path.read_bytes()
         return b"<!doctype html><title>404 Not Found</title><h1>404 Not Found</h1>"
 
-    @staticmethod
-    def _load_not_found_path(site_root: Path) -> Path | None:
-        config_path = site_root.parent / "siteconfig.json"
-        if not config_path.is_file():
-            config_path = site_root / "siteconfig.json"
-        if not config_path.is_file():
-            return site_root / "404.html"
-        try:
-            site_config = json.loads(config_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return site_root / "404.html"
-        not_found = site_config.get("notFound")
-        if not isinstance(not_found, str) or not_found.startswith("/"):
-            return site_root / "404.html"
-        candidate = (site_root / not_found).resolve()
-        try:
-            candidate.relative_to(site_root)
-        except ValueError:
-            return site_root / "404.html"
-        return candidate
-
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Serve a static site like SourceHut Pages")
+    parser = argparse.ArgumentParser(description="Serve a static site like GitHub Pages")
     parser.add_argument("root", help="static site root, usually dist/site")
     parser.add_argument("port", nargs="?", type=int, default=8000, help="port to listen on (default: 8000)")
     return parser.parse_args()

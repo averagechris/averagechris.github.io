@@ -32,7 +32,7 @@ Rust-heavy development on `suremac` uses a shared `sccache` setup. Cargo is conf
 
 ## Small CLIs I run because I built them
 
-Several of my own SourceHut CLIs are installed directly from flake inputs on `suremac`:
+These are some of the CLIs I’ve worked on:
 
 - [`linear-cli`](/linear-cli/) — a hardened Rust CLI for Linear.app: keyring-only auth, no telemetry, no self-update.
 - [`slack-rs`](/slack/) — a hardened Slack Web API CLI for me and my friends, which is a threat and a promise.
@@ -41,4 +41,4 @@ Several of my own SourceHut CLIs are installed directly from flake inputs on `su
 - [`gander`](/gander/) — a jj review TUI with durable viewed state, comments, and exportable review artifacts.
 - [`starship-jj`](/starship-jj/) — the jj prompt module behind my Starship prompt.
 
-Source lives under `https://git.sr.ht/~averagechris/`, and the project cards live at `/tools/` if I remembered to make that page by the time you read this.
+Source lives under `https://github.com/averagechris/`, and the project cards live at `/tools/` if I remembered to make that page by the time you read this.

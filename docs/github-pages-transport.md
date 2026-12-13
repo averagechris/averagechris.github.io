@@ -12,5 +12,5 @@ asset and its `.sha256` sidecar is complete. Refresh uses the API asset listing
 semver release tags. Candidate building is non-publishing; the Actions deploy
 job alone publishes its `dist/site` artifact. Actions authenticates API reads
 with its scoped `GITHUB_TOKEN`, and only published tags are peeled. SourceHut
-keeps its existing publisher as a manually submitted rollback path; no
-SourceHut `main` push automatically submits it.
+is a read-only source for historical releases and Palabra. The site has no
+fallback publisher.

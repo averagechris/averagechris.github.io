@@ -5,7 +5,7 @@
 slug = "palabra"
 name = "Palabra"
 description = "A small word game for the browser."
-repo = "https://git.sr.ht/~averagechris/palabra"
+repo = "https://github.com/averagechris/palabra"
 srht_repo = "palabra"
 artifact_prefix = "palabra"
 entrypoint = "index.html"

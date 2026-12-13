@@ -11,11 +11,10 @@ site acquisition. Do not add local checkout paths, quirks, tracker policy, or
 other operational fields. The flake temporarily forwards the pinned fleet
 input's `lib` output for compatibility.
 
-GitHub Actions and GitHub Pages are the primary refresh and publication path.
-The SourceHut publisher remains manually callable for rollback only. Do not
-submit builds, trigger releases, activate Pages, or publish unless explicitly
-requested. Any rollback must keep the existing user-agent, retry, OAuth
-`--secrets`, and `sourcehut_auth.sh` behavior.
+Only the GitHub Actions deploy job publishes GitHub Pages. Do not submit
+builds, trigger releases, activate Pages, or publish unless explicitly
+requested. Keep read-only SourceHut acquisition for historical downloads and
+Palabra, including its user-agent and retry behavior.
 
 Use jj for version control. Validate site data with
 `PYTHONPATH=scripts python3 -m averagechris_site.data --check` and run the Python
@@ -24,6 +23,6 @@ described in `docs/architecture.md`.
 
 Zola is the sole renderer. `generated/fleet.json`, `dist/`, artifact caches,
 `release-artifacts.toml`, and `release-dates.toml` remain website concerns.
-Website apps (`build-pages`, `publish-pages`, `refresh-pages`, `serve`) are
+Website apps (`build-pages`, `refresh-pages`, `serve`) are
 excluded from the generic cache closure, so force-build an edited app locally.
 Never publish notes; leave drafts for review.

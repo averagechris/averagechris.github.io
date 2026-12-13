@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from contextlib import nullcontext
 import hashlib
 import io
 import json
@@ -259,7 +258,7 @@ class RefreshTests(unittest.TestCase):
             "_publisher": {"main_sha": "site"},
             "games/palabra": {"tag": "v1.0.0", "main_sha": "new", "artifacts": []},
         }
-        live = refresh_pages.benchmark_live_fingerprint(current, "palabra-main-sha-mismatch")
+        live = {**current, "games/palabra": {**current["games/palabra"], "main_sha": "old"}}
         self.assertEqual(refresh_pages.classify_comparison(current, current), "unchanged")
         self.assertEqual(
             refresh_pages.classify_comparison(current, live),
@@ -272,43 +271,24 @@ class RefreshTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, r"v1\.1\.0 -> v1\.0\.0"):
             refresh_pages.reject_dropped_live_projects(current, live)
 
-    def test_controlled_live_state_cannot_enable_publication(self) -> None:
-        with mock.patch.object(refresh_pages, "fingerprint") as fingerprint, \
-             self.assertRaises(SystemExit):
-            refresh_pages.main(["--benchmark-live-state", "unchanged"])
-        fingerprint.assert_not_called()
-
-    def test_only_controlled_no_publish_benchmark_can_use_candidate_revision(self) -> None:
-        fingerprint = {
-            "_publisher": {"main_sha": "candidate"},
-            "games/palabra": {"tag": "v1.0.0", "main_sha": "new", "artifacts": []},
-        }
-        refs = {"palabra": {"tags": {"v1.0.0": "tag"}, "main_sha": "new"}}
-        with mock.patch.dict(os.environ, {"BENCH_EXPECTED_REVISION": "a" * 40}), \
-             mock.patch.object(refresh_pages, "wait_for_trigger"), \
-             mock.patch.object(refresh_pages, "fingerprint", return_value=(fingerprint, refs)) as fingerprint_call, \
-             mock.patch.object(refresh_pages.site_measure, "stage", side_effect=lambda _name: nullcontext()):
-            refresh_pages.main(["--no-publish", "--benchmark-live-state", "unchanged"])
-        fingerprint_call.assert_called_once_with(
-            mock.ANY,
-            publisher_sha_override="a" * 40,
-            publisher_provider="sourcehut",
-        )
-
-    def test_controlled_mismatch_keeps_before_build_after_checks_and_cannot_publish(self) -> None:
+    def test_refresh_signals_actions_only_for_stable_changed_candidate(self) -> None:
         fingerprint = {
             "_publisher": {"main_sha": "site"},
             "games/palabra": {"tag": "v1.0.0", "main_sha": "new", "artifacts": []},
         }
         refs = {"palabra": {"tags": {"v1.0.0": "tag"}, "main_sha": "new"}}
-        with mock.patch.dict(os.environ, {"BENCH_EXPECTED_REVISION": "a" * 40}), \
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(pathlib.Path(tmp) / "output")}), \
              mock.patch.object(refresh_pages, "wait_for_trigger"), \
-             mock.patch.object(refresh_pages, "fingerprint", side_effect=[(fingerprint, refs), (fingerprint, refs)]) as fingerprint_call, \
+             mock.patch.object(refresh_pages, "live_fingerprint", side_effect=[fingerprint, {}]), \
+             mock.patch.object(refresh_pages, "fingerprint", return_value=(fingerprint, refs)) as fingerprint_call, \
              mock.patch.object(refresh_pages, "write_refs_json", return_value=pathlib.Path("refs.json")), \
-             mock.patch.object(refresh_pages, "run") as run, \
-             mock.patch.object(refresh_pages.site_measure, "stage", side_effect=lambda _name: nullcontext()):
-            refresh_pages.main(["--no-publish", "--benchmark-live-state", "palabra-main-sha-mismatch"])
-        self.assertEqual(fingerprint_call.call_count, 2)
+             mock.patch.object(refresh_pages, "run") as run:
+            refresh_pages.main([])
+            run.assert_not_called()
+            refresh_pages.main([])
+            self.assertEqual((pathlib.Path(tmp) / "output").read_text(), "changed=false\nchanged=true\n")
+        self.assertEqual(fingerprint_call.call_count, 3)
         self.assertEqual(run.call_count, 1)
         self.assertIn("build_pages.py", run.call_args.args[0][1])
 
@@ -356,14 +336,14 @@ class RefreshTests(unittest.TestCase):
 
     def test_publisher_revision_rejects_stale_checkout(self) -> None:
         with mock.patch.object(refresh_pages.subprocess, "check_output", return_value="local\n"), \
-             mock.patch.object(refresh_pages, "ls_refs", return_value=([], "", "remote", {}, {})), \
+             mock.patch.object(refresh_pages, "github_main", return_value="remote"), \
              self.assertRaisesRegex(SystemExit, "is not current main"):
             refresh_pages.publisher_revision(pathlib.Path("."))
 
     def test_publisher_revision_supports_jj_only_workspace(self) -> None:
         calls = [subprocess.CalledProcessError(128, ["git"]), "remote\n"]
         with mock.patch.object(refresh_pages.subprocess, "check_output", side_effect=calls) as check_output, \
-             mock.patch.object(refresh_pages, "ls_refs", return_value=([], "", "remote", {}, {})):
+             mock.patch.object(refresh_pages, "github_main", return_value="remote"):
             self.assertEqual(refresh_pages.publisher_revision(pathlib.Path(".")), "remote")
         self.assertEqual(check_output.call_args_list[1].args[0][:4], ["jj", "log", "-r", "@-"])
 
@@ -371,7 +351,7 @@ class RefreshTests(unittest.TestCase):
         with mock.patch.object(refresh_pages.subprocess, "check_output", return_value="local\n"), \
              mock.patch.object(refresh_pages, "github_main", return_value="local") as github_main, \
              mock.patch.object(refresh_pages, "ls_refs") as ls_refs:
-            self.assertEqual(refresh_pages.publisher_revision(pathlib.Path("."), provider="github"), "local")
+            self.assertEqual(refresh_pages.publisher_revision(pathlib.Path(".")), "local")
         github_main.assert_called_once_with("averagechris/averagechris.github.io")
         ls_refs.assert_not_called()
 
