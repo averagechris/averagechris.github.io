@@ -1,0 +1,4 @@
+{% for row in rows -%}
+<p class="muted mono">{{ row.label }}</p>
+<div class="code-line"><button class="copy" data-copy="{{ row.command }}">copy</button><code>{{ row.command }}</code></div>
+{%- endfor -%}

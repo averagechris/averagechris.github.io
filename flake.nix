@@ -7,8 +7,7 @@
   };
 
   inputs = {
-    # Zola 0.23 removed Tera 1 macros. Keep the renderer on 0.22 until the templates migrate.
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     flake-utils.url = "github:numtide/flake-utils";
     # Compatibility forwarding and the approved transitional srht channel.
     fleet.url = "github:averagechris/fleet";
